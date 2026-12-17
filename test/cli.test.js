@@ -174,6 +174,29 @@ test("CLI deduplicates repeated, overlapping, and symlinked scan paths", () => {
 	}
 })
 
+test("CLI reports unreadable Rust paths without printing a partial report", (t) => {
+	const dir = mkdtempSync(join(tmpdir(), "codepact-unreadable-"))
+	try {
+		writeFileSync(
+			join(dir, "readable.rs"),
+			["#[contracterror]", "pub enum ReadableError { Ok = 100 }"].join("\n"),
+		)
+		const unreadableFile = join(dir, "unreadable.rs")
+		if (!trySymlink(join(dir, "missing-target.rs"), unreadableFile, "file")) {
+			t.skip("symlink creation is not permitted")
+			return
+		}
+
+		const result = spawnSync(process.execPath, [cli, "--json", dir], { encoding: "utf8" })
+		assert.equal(result.status, 2)
+		assert.equal(result.stdout, "")
+		assert.match(result.stderr, /unreadable\.rs/)
+		assert.match(result.stderr, /ENOENT/)
+	} finally {
+		rmSync(dir, { recursive: true, force: true })
+	}
+})
+
 test("CLI prints its version for both aliases", () => {
 	for (const flag of ["--version", "-v"]) {
 		const result = spawnSync(process.execPath, [cli, flag], { encoding: "utf8" })

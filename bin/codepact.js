@@ -139,16 +139,24 @@ function parseArguments(argv) {
 	return options
 }
 
+function withPathError(operation, path, callback) {
+	try {
+		return callback()
+	} catch (error) {
+		throw new Error(`Unable to ${operation} "${path}": ${error.message}`, { cause: error })
+	}
+}
+
 function collectRustFiles(root) {
 	const found = []
 	const stack = [root]
 
 	while (stack.length > 0) {
 		const current = stack.pop()
-		const stats = statSync(current)
+		const stats = withPathError("inspect", current, () => statSync(current))
 
 		if (stats.isDirectory()) {
-			for (const entry of readdirSync(current)) {
+			for (const entry of withPathError("read directory", current, () => readdirSync(current))) {
 				if (SKIPPED_DIRECTORIES.has(entry)) continue
 				stack.push(join(current, entry))
 			}
@@ -183,10 +191,10 @@ function main() {
 	const enums = []
 	for (const path of options.paths) {
 		for (const file of collectRustFiles(path)) {
-			const canonical = realpathSync(file)
+			const canonical = withPathError("resolve", file, () => realpathSync(file))
 			if (seenFiles.has(canonical)) continue
 			seenFiles.add(canonical)
-			const source = readFileSync(file, "utf8")
+			const source = withPathError("read", file, () => readFileSync(file, "utf8"))
 			enums.push(...parseContractErrors(source, relative(process.cwd(), file) || file))
 		}
 	}
