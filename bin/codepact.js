@@ -203,7 +203,14 @@ function main() {
 	let baselineStatus = null
 	if (options.writeBaseline) {
 		const baseline = createBaseline(findings)
-		writeFileSync(options.writeBaseline, JSON.stringify(baseline, null, 2) + "\n", { flag: "wx" })
+		try {
+			writeFileSync(options.writeBaseline, JSON.stringify(baseline, null, 2) + "\n", { flag: "wx" })
+		} catch (error) {
+			if (error.code === "EEXIST") {
+				throw new Error(`Baseline file "${options.writeBaseline}" already exists; remove it before writing a new baseline.`, { cause: error })
+			}
+			throw error
+		}
 		baselineStatus = { written: baseline.findings.length, accepted: 0, stale: [] }
 	} else if (options.baseline) {
 		const result = compareBaseline(findings, JSON.parse(readFileSync(options.baseline, "utf8")))

@@ -79,7 +79,10 @@ test("baseline files cannot be overwritten, including via aliases and hard links
 	const { dir, run } = fixture(t)
 	assert.equal(run("--write-baseline", "b.json").status, 0)
 	const original = readFileSync(join(dir, "b.json"), "utf8")
-	assert.equal(run("--write-baseline", "b.json").status, 2)
+	const overwrite = run("--write-baseline", "b.json")
+	assert.equal(overwrite.status, 2)
+	assert.match(overwrite.stderr, /b\.json.*already exists/i)
+	assert.match(overwrite.stderr, /remove it/i)
 	assert.equal(run("--baseline", "b.json", "--out", "./b.json").status, 2)
 	if (tryLink(() => linkSync(join(dir, "b.json"), join(dir, "alias.json")))) {
 		assert.equal(run("--baseline", "b.json", "--out", "alias.json").status, 2)
